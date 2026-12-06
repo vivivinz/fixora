@@ -1,0 +1,2931 @@
+APPENDIX: SOURCE CODE OF FIXORA
+FIXORA – Fix it Fast, Make it Last!
+
+List of files
+   1. package.json
+   2. vite.config.js
+   3. pwa-assets.config.js
+   4. index.html
+   5. src/main.jsx
+   6. src/App.jsx
+   7. src/components/AboutPage.jsx
+   8. src/components/AdminDashboardPage.jsx
+   9. src/components/BackLink.jsx
+  10. src/components/BookingCard.jsx
+  11. src/components/BookingDetailPage.jsx
+  12. src/components/BookingRequestModal.jsx
+  13. src/components/BookingsPage.jsx
+  14. src/components/BottomNav.jsx
+  15. src/components/CategoryGrid.jsx
+  16. src/components/DiagnosePage.jsx
+  17. src/components/EarningsPage.jsx
+  18. src/components/HomePage.jsx
+  19. src/components/JobsPage.jsx
+  20. src/components/MessagesPage.jsx
+  21. src/components/PageTitle.jsx
+  22. src/components/ProfilePage.jsx
+  23. src/components/QuotePage.jsx
+  24. src/components/RoleStrip.jsx
+  25. src/components/SafetyAlertModal.jsx
+  26. src/components/ServicesPage.jsx
+  27. src/components/SnapPage.jsx
+  28. src/components/TechniciansPage.jsx
+  29. src/components/Toast.jsx
+  30. src/components/TopBar.jsx
+  31. src/data/appliances.js
+  32. src/data/bookings.js
+  33. src/data/constants.js
+  34. src/data/symptoms.js
+  35. src/data/technicians.js
+  36. src/data/translations.js
+  37. src/hooks/useInstallPrompt.js
+  38. src/hooks/usePersistentState.js
+  39. src/styles.css
+
+================================================================================
+File: package.json
+================================================================================
+{
+  "name": "fixora",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "generate-icons": "pwa-assets-generator"
+  },
+  "dependencies": {
+    "lucide-react": "0.488.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@vite-pwa/assets-generator": "^2.0.0",
+    "@vitejs/plugin-react": "^6.3.0",
+    "vite": "^8.3.8",
+    "vite-plugin-pwa": "^2.0.0",
+    "workbox-build": "^7.4.1",
+    "workbox-window": "^7.4.1"
+  }
+}
+
+================================================================================
+File: vite.config.js
+================================================================================
+import { defineConfig } from 'vite';
+import react from '@vitejs/plugin-react';
+import { VitePWA } from 'vite-plugin-pwa';
+
+const ICONS = '/resources';
+
+export default defineConfig({
+  // Deployed at the domain root on Vercel (https://fixora-cyan.vercel.app).
+  base: '/',
+  plugins: [
+    react(),
+    VitePWA({
+      // New deploys install in the background and take over on the next page load.
+      registerType: 'autoUpdate',
+      injectRegister: 'auto',
+      // Keep the old /sw.js URL so browsers that have the previous hand-written worker upgrade to this one.
+      filename: 'sw.js',
+      manifest: {
+        id: '/',
+        name: 'FIXORA – Fix it Fast, Make it Last!',
+        short_name: 'FIXORA',
+        description: 'Academic pilot prototype for appliance and electrical repair requests.',
+        lang: 'en',
+        start_url: '/',
+        scope: '/',
+        display: 'standalone',
+        orientation: 'portrait',
+        background_color: '#F7F9FC',
+        theme_color: '#1F4E96',
+        categories: ['utilities', 'lifestyle'],
+        icons: [
+          { src: `${ICONS}/pwa-64x64.png`, sizes: '64x64', type: 'image/png' },
+          { src: `${ICONS}/pwa-192x192.png`, sizes: '192x192', type: 'image/png' },
+          { src: `${ICONS}/pwa-512x512.png`, sizes: '512x512', type: 'image/png', purpose: 'any' },
+          { src: `${ICONS}/maskable-icon-512x512.png`, sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+        ],
+      },
+      workbox: {
+        // Pre-cache the whole app so it works offline from the first visit.
+        globPatterns: ['**/*.{js,css,html,png,ico,svg,webmanifest}'],
+        navigateFallback: '/index.html',
+        cleanupOutdatedCaches: true,
+        runtimeCaching: [
+          {
+            urlPattern: ({ url }) => url.origin === 'https://fonts.googleapis.com',
+            handler: 'StaleWhileRevalidate',
+            options: { cacheName: 'google-fonts-stylesheets' },
+          },
+          {
+            urlPattern: ({ url }) => url.origin === 'https://fonts.gstatic.com',
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'google-fonts-webfonts',
+              cacheableResponse: { statuses: [0, 200] },
+              expiration: { maxEntries: 30, maxAgeSeconds: 60 * 60 * 24 * 365 },
+            },
+          },
+        ],
+      },
+    }),
+  ],
+});
+
+================================================================================
+File: pwa-assets.config.js
+================================================================================
+import { defineConfig, minimal2023Preset as preset } from '@vite-pwa/assets-generator/config';
+
+// Generates the PWA icons next to the source logo (public/resources/).
+// Re-run with `npm run generate-icons` if the logo changes.
+const padded = { padding: 0.3, resizeOptions: { background: '#FFFFFF' } };
+
+export default defineConfig({
+  headLinkOptions: { preset: '2023' },
+  preset: {
+    ...preset,
+    maskable: { ...preset.maskable, ...padded },
+    apple: { ...preset.apple, ...padded },
+  },
+  images: ['public/resources/fixora-logo.png'],
+});
+
+================================================================================
+File: index.html
+================================================================================
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#1F4E96" />
+    <meta
+      name="description"
+      content="FIXORA academic pilot prototype – appliance and electrical repair marketplace."
+    />
+    <!-- The web app manifest link and service worker registration are injected by vite-plugin-pwa. -->
+    <link rel="icon" type="image/png" href="/resources/fixora-logo.png" />
+    <link rel="apple-touch-icon" href="/resources/apple-touch-icon-180x180.png" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-title" content="FIXORA" />
+    <title>FIXORA – Fix it Fast, Make it Last!</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.jsx"></script>
+  </body>
+</html>
+
+================================================================================
+File: src/main.jsx
+================================================================================
+import { StrictMode } from 'react';
+import { createRoot } from 'react-dom/client';
+import App from './App.jsx';
+import './styles.css';
+
+createRoot(document.getElementById('root')).render(
+  <StrictMode>
+    <App />
+  </StrictMode>,
+);
+
+// The service worker is generated and registered by vite-plugin-pwa (see vite.config.js).
+// It is only active in production builds, so `npm run dev` always serves fresh code.
+
+================================================================================
+File: src/App.jsx
+================================================================================
+import { useEffect, useMemo, useState } from 'react';
+import { HAZARD_KEYWORDS } from './data/symptoms.js';
+import { SEED_TECHNICIANS } from './data/technicians.js';
+import { SEED_BOOKINGS, isActiveBooking } from './data/bookings.js';
+import { TRANSLATIONS } from './data/translations.js';
+import { usePersistentState } from './hooks/usePersistentState.js';
+import { useInstallPrompt } from './hooks/useInstallPrompt.js';
+
+import TopBar from './components/TopBar.jsx';
+import RoleStrip from './components/RoleStrip.jsx';
+import BottomNav from './components/BottomNav.jsx';
+import Toast from './components/Toast.jsx';
+import SafetyAlertModal from './components/SafetyAlertModal.jsx';
+import BookingRequestModal from './components/BookingRequestModal.jsx';
+import HomePage from './components/HomePage.jsx';
+import DiagnosePage from './components/DiagnosePage.jsx';
+import SnapPage from './components/SnapPage.jsx';
+import BookingsPage from './components/BookingsPage.jsx';
+import BookingDetailPage from './components/BookingDetailPage.jsx';
+import JobsPage from './components/JobsPage.jsx';
+import QuotePage from './components/QuotePage.jsx';
+import EarningsPage from './components/EarningsPage.jsx';
+import AdminDashboardPage from './components/AdminDashboardPage.jsx';
+import TechniciansPage from './components/TechniciansPage.jsx';
+import ServicesPage from './components/ServicesPage.jsx';
+import MessagesPage from './components/MessagesPage.jsx';
+import ProfilePage from './components/ProfilePage.jsx';
+import AboutPage from './components/AboutPage.jsx';
+
+const TOAST_DURATION_MS = 3200;
+const HOME_PAGE_BY_ROLE = { Customer: 'Home', Technician: 'Jobs', Admin: 'Admin' };
+const INITIAL_QUOTE = { labor: '650', parts: '0', extra: '0', warranty: '30 days' };
+
+export default function App() {
+  // Persisted in localStorage (same keys as the live site).
+  const [role, setRole] = usePersistentState('fx-role', 'Customer');
+  const [lang, setLang] = usePersistentState('fx-lang', 'en');
+  const [bookings, setBookings] = usePersistentState('fx-bookings', SEED_BOOKINGS);
+  const [technicians, setTechnicians] = usePersistentState('fx-techs', SEED_TECHNICIANS);
+
+  // Navigation (no router: the URL never changes).
+  const [page, setPage] = useState('Home');
+  // NOTE (kept from the original): this holds a snapshot of the booking object, so
+  // the detail page does not reflect status changes until it is reopened.
+  const [selectedBooking, setSelectedBooking] = useState(null);
+
+  // Diagnose / Snap flow.
+  const [appliance, setAppliance] = useState('Air conditioner');
+  const [symptoms, setSymptoms] = useState([]);
+  const [safetyFlags, setSafetyFlags] = useState([]);
+  const [showDiagnosis, setShowDiagnosis] = useState(false);
+  const [snapPhoto, setSnapPhoto] = useState(null);
+  const [snapDescription, setSnapDescription] = useState('');
+  const [snapConsent, setSnapConsent] = useState(false);
+  const [snapSubmitted, setSnapSubmitted] = useState(false);
+
+  // Modals.
+  const [bookingModalOpen, setBookingModalOpen] = useState(false);
+  const [safetyModalOpen, setSafetyModalOpen] = useState(false);
+  const [selectedTech, setSelectedTech] = useState(SEED_TECHNICIANS[0]);
+
+  // Misc.
+  const [quote, setQuote] = useState(INITIAL_QUOTE);
+  const [statusFilter, setStatusFilter] = useState('All');
+  const [largeText, setLargeText] = useState(false);
+  const [toast, setToast] = useState('');
+
+  const { canPrompt, showIOSInstructions, promptInstall } = useInstallPrompt();
+
+  const t = TRANSLATIONS[lang];
+
+  useEffect(() => {
+    if (!toast) return;
+    const timer = setTimeout(() => setToast(''), TOAST_DURATION_MS);
+    return () => clearTimeout(timer);
+  }, [toast]);
+
+  const activeBooking = bookings.find(isActiveBooking);
+
+  // NOTE (kept from the original): "Outlets & wiring" technicians always match.
+  const matchingTechs = useMemo(
+    () =>
+      technicians.filter(
+        (tech) => tech.skill === appliance || appliance === 'Other' || tech.skill.includes('Outlets'),
+      ),
+    [technicians, appliance],
+  );
+
+  const hasHazard =
+    safetyFlags.length > 0 ||
+    symptoms.some((symptom) => HAZARD_KEYWORDS.some((k) => symptom.toLowerCase().includes(k)));
+
+  // ---- Handlers -----------------------------------------------------------
+
+  const toggleSymptom = (symptom) =>
+    setSymptoms((prev) => (prev.includes(symptom) ? prev.filter((s) => s !== symptom) : [...prev, symptom]));
+
+  const submitDiagnosis = () => {
+    if (hasHazard) setSafetyModalOpen(true);
+    else if (symptoms.length) setShowDiagnosis(true);
+    else setToast('Please select at least one symptom.');
+  };
+
+  const startDiagnosis = () => {
+    setShowDiagnosis(false);
+    setSymptoms([]);
+    setSafetyFlags([]);
+    setPage('Diagnose');
+  };
+
+  const pickCategory = (category) => {
+    setAppliance(category);
+    startDiagnosis();
+  };
+
+  const openBooking = (booking) => {
+    setSelectedBooking(booking);
+    setPage('Booking detail');
+  };
+
+  const updateBooking = (id, changes) =>
+    setBookings((prev) => prev.map((b) => (b.id === id ? { ...b, ...changes } : b)));
+
+  const createBooking = () => {
+    const booking = {
+      id: 'FX-' + Math.floor(1000 + Math.random() * 9000),
+      appliance,
+      issue: symptoms.join(', ') || 'Needs inspection',
+      tech: selectedTech.name,
+      status: 'Requested',
+      customer: role === 'Customer' ? 'Demo Customer' : 'Demo Presenter',
+      owner: 'Own appliance',
+      date: 'To be arranged',
+      time: 'Preferred time pending',
+      created: 'Local demo booking',
+    };
+    setBookings((prev) => [booking, ...prev]);
+    setBookingModalOpen(false);
+    setPage('Bookings');
+    setShowDiagnosis(false);
+    setSymptoms([]);
+    setToast('Booking request saved on this device.');
+  };
+
+  const resetDemo = () => {
+    if (!confirm('Reset all local demo data? This cannot be undone.')) return;
+    setBookings(SEED_BOOKINGS);
+    setTechnicians(SEED_TECHNICIANS);
+    setRole('Customer');
+    setToast('Demo data reset.');
+  };
+
+  const switchRole = (newRole) => {
+    setRole(newRole);
+    setPage(HOME_PAGE_BY_ROLE[newRole] ?? 'Admin');
+    setToast('Demo role switched to ' + newRole + '.');
+  };
+
+  const toggleLang = () => setLang(lang === 'en' ? 'fil' : 'en');
+
+  const toggleVerified = (id) =>
+    setTechnicians((prev) => prev.map((tech) => (tech.id === id ? { ...tech, verified: !tech.verified } : tech)));
+
+  const installApp = canPrompt
+    ? async () => {
+        if ((await promptInstall()) === 'accepted') setToast('FIXORA is being added to your device.');
+      }
+    : showIOSInstructions
+      ? () => setToast('To install on iPhone: tap the Share button, then “Add to Home Screen”.')
+      : undefined;
+
+  const detailBooking = selectedBooking || bookings[0];
+
+  // ---- Render -------------------------------------------------------------
+
+  return (
+    <div className={largeText ? 'app large-text' : 'app'}>
+      <TopBar
+        role={role}
+        onNotifications={() => setToast('You are all caught up.')}
+        onAvatarClick={() => setPage(role === 'Customer' ? 'Profile' : 'Settings')}
+      />
+      <RoleStrip t={t} role={role} onRoleChange={switchRole} lang={lang} onToggleLang={toggleLang} />
+
+      <main className="content">
+        {page === 'Home' && role === 'Customer' && (
+          <HomePage
+            t={t}
+            activeBooking={activeBooking}
+            onOpenSnap={() => {
+              setPage('Snap');
+              setSnapSubmitted(false);
+            }}
+            onStartDiagnosis={startDiagnosis}
+            onOpenBooking={openBooking}
+            onNavigate={setPage}
+            onPickCategory={pickCategory}
+          />
+        )}
+
+        {page === 'Diagnose' && (
+          <DiagnosePage
+            t={t}
+            showResult={showDiagnosis}
+            onBack={() => setPage('Home')}
+            appliance={appliance}
+            onApplianceChange={(value) => {
+              setAppliance(value);
+              setSymptoms([]);
+            }}
+            symptoms={symptoms}
+            onToggleSymptom={toggleSymptom}
+            safetyFlags={safetyFlags}
+            onSafetyFlagsChange={setSafetyFlags}
+            onSubmit={submitDiagnosis}
+            onFindTechnician={() => {
+              setSelectedTech(matchingTechs[0] || SEED_TECHNICIANS[0]);
+              setBookingModalOpen(true);
+            }}
+            onEditAnswers={() => setShowDiagnosis(false)}
+          />
+        )}
+
+        {page === 'Snap' && (
+          <SnapPage
+            appliance={appliance}
+            onApplianceChange={setAppliance}
+            photo={snapPhoto}
+            onPhotoChange={setSnapPhoto}
+            description={snapDescription}
+            onDescriptionChange={setSnapDescription}
+            consent={snapConsent}
+            onConsentChange={setSnapConsent}
+            submitted={snapSubmitted}
+            onSubmit={() => setSnapSubmitted(true)}
+            onBack={() => setPage('Home')}
+            onStartDiagnosis={startDiagnosis}
+          />
+        )}
+
+        {page === 'Bookings' && (
+          <BookingsPage
+            bookings={bookings}
+            statusFilter={statusFilter}
+            onStatusFilterChange={setStatusFilter}
+            onOpenBooking={openBooking}
+          />
+        )}
+
+        {page === 'Booking detail' && detailBooking && (
+          <BookingDetailPage
+            booking={detailBooking}
+            onBack={() => setPage('Bookings')}
+            onApproveQuote={(id) => {
+              updateBooking(id, { status: 'Repair In Progress' });
+              setToast('Quote approved in demo.');
+            }}
+            onDeclineQuote={(id) => {
+              updateBooking(id, { status: 'Quote Declined' });
+              setToast('Quote declined.');
+            }}
+          />
+        )}
+
+        {page === 'Jobs' && role === 'Technician' && (
+          <JobsPage
+            bookings={bookings}
+            onAccept={(id) => {
+              updateBooking(id, { status: 'Technician Accepted' });
+              setToast('Request accepted.');
+            }}
+            onDecline={(id) => {
+              updateBooking(id, { status: 'Declined' });
+              setToast('Request declined.');
+            }}
+            onPrepareQuote={(job) => {
+              setSelectedBooking(job);
+              setPage('Quote');
+            }}
+          />
+        )}
+
+        {page === 'Quote' && (
+          <QuotePage
+            quote={quote}
+            onQuoteChange={setQuote}
+            onBack={() => setPage('Jobs')}
+            onSend={() => {
+              if (selectedBooking) updateBooking(selectedBooking.id, { status: 'Quote Sent' });
+              setPage('Jobs');
+              setToast('Quote sent to customer in demo.');
+            }}
+          />
+        )}
+
+        {page === 'Earnings' && <EarningsPage />}
+
+        {page === 'Admin' && role === 'Admin' && (
+          <AdminDashboardPage
+            bookings={bookings}
+            technicians={technicians}
+            onOpenTechnicians={() => setPage('Technicians')}
+          />
+        )}
+
+        {page === 'Technicians' && role === 'Admin' && (
+          <TechniciansPage technicians={technicians} onToggleVerified={toggleVerified} />
+        )}
+
+        {page === 'Services' && <ServicesPage onPickCategory={pickCategory} />}
+
+        {page === 'Messages' && <MessagesPage />}
+
+        {(page === 'Profile' || page === 'Settings') && (
+          <ProfilePage
+            page={page}
+            role={role}
+            lang={lang}
+            onToggleLang={toggleLang}
+            largeText={largeText}
+            onToggleLargeText={() => setLargeText(!largeText)}
+            onToast={setToast}
+            onResetDemo={resetDemo}
+            onOpenAbout={() => setPage('About')}
+            onInstall={installApp}
+          />
+        )}
+
+        {page === 'About' && <AboutPage />}
+      </main>
+
+      <BottomNav role={role} page={page} onNavigate={setPage} />
+      <Toast message={toast} />
+
+      {safetyModalOpen && (
+        <SafetyAlertModal
+          onClose={() => setSafetyModalOpen(false)}
+          onRequestElectrician={() => {
+            setSafetyModalOpen(false);
+            setSelectedTech(SEED_TECHNICIANS[1]);
+            setBookingModalOpen(true);
+          }}
+        />
+      )}
+
+      {bookingModalOpen && (
+        <BookingRequestModal
+          technicians={technicians}
+          selectedTech={selectedTech}
+          onSelectTechId={(id) => setSelectedTech(technicians.find((tech) => tech.id === id) || SEED_TECHNICIANS[0])}
+          onClose={() => setBookingModalOpen(false)}
+          onSubmit={createBooking}
+        />
+      )}
+    </div>
+  );
+}
+
+================================================================================
+File: src/components/AboutPage.jsx
+================================================================================
+import { LOGO_SRC } from '../data/constants.js';
+
+export default function AboutPage() {
+  return (
+    <section>
+      <div className="about-logo">
+        <img src={LOGO_SRC} alt="FIXORA logo" />
+        <h1>FIXORA</h1>
+        <p>Fix it Fast, Make it Last!</p>
+      </div>
+      <div className="result-card">
+        <b>Academic startup prototype</b>
+        <p>
+          FIXORA is an AI-assisted mobile marketplace concept connecting customers with
+          household-appliance and electrical repair technicians in Alangilan, Batangas City.
+        </p>
+        <p>Convenience · Transparency · Reliability</p>
+        <p>
+          Group 5: Alyza Mae O. Hernandez, Justine Dave P. Marticio, Hazelle Anne E. Pacia, Vinz C.
+          Panganiban, Janelle Kyla Mae M. Paras.
+        </p>
+      </div>
+      <p className="disclaimer">
+        This pilot does not represent a commercially operating marketplace. Sample profiles,
+        ratings, and prices are illustrative only.
+      </p>
+    </section>
+  );
+}
+
+================================================================================
+File: src/components/AdminDashboardPage.jsx
+================================================================================
+import { isActiveBooking } from '../data/bookings.js';
+import PageTitle from './PageTitle.jsx';
+
+export default function AdminDashboardPage({ bookings, technicians, onOpenTechnicians }) {
+  return (
+    <section>
+      <PageTitle eyebrow="PILOT OPERATOR" title="Admin dashboard">
+        Manage demo technicians, booking records, and indicative settings.
+      </PageTitle>
+      <div className="metric-grid">
+        <div className="metric">
+          <small>Total bookings</small>
+          <b>{bookings.length}</b>
+        </div>
+        <div className="metric">
+          <small>Active requests</small>
+          <b>{bookings.filter(isActiveBooking).length}</b>
+        </div>
+        <div className="metric">
+          <small>Pending verification</small>
+          <b>{technicians.filter((tech) => !tech.verified).length}</b>
+        </div>
+      </div>
+
+      <h2 className="subheading">Booking overview</h2>
+      {bookings.slice(0, 5).map((booking) => (
+        <div className="compact-row" key={booking.id}>
+          <div>
+            <b>{booking.id}</b>
+            <small>
+              {booking.appliance} · {booking.customer}
+            </small>
+          </div>
+          <span className="status status-blue">{booking.status}</span>
+        </div>
+      ))}
+      <button className="secondary-btn full" onClick={onOpenTechnicians}>
+        Open technician verification queue
+      </button>
+    </section>
+  );
+}
+
+================================================================================
+File: src/components/BackLink.jsx
+================================================================================
+import { ArrowLeft } from 'lucide-react';
+
+export default function BackLink({ onClick, children = 'Back' }) {
+  return (
+    <button className="back-link" onClick={onClick}>
+      <ArrowLeft size={16} /> {children}
+    </button>
+  );
+}
+
+================================================================================
+File: src/components/BookingCard.jsx
+================================================================================
+import { ChevronRight, Wrench } from 'lucide-react';
+
+export default function BookingCard({ booking, onOpen }) {
+  return (
+    <button className="booking-card" onClick={onOpen}>
+      <div className="booking-top">
+        <span className="booking-icon">
+          <Wrench size={18} />
+        </span>
+        <span className="status status-blue">{booking.status}</span>
+      </div>
+      <b>{booking.appliance}</b>
+      <p>{booking.issue}</p>
+      <div className="booking-bottom">
+        <small>
+          {booking.id} · {booking.tech}
+        </small>
+        <ChevronRight size={18} />
+      </div>
+    </button>
+  );
+}
+
+================================================================================
+File: src/components/BookingDetailPage.jsx
+================================================================================
+import { BOOKING_STATUSES } from '../data/bookings.js';
+import BackLink from './BackLink.jsx';
+import PageTitle from './PageTitle.jsx';
+
+export default function BookingDetailPage({ booking, onBack, onApproveQuote, onDeclineQuote }) {
+  const currentStep = BOOKING_STATUSES.indexOf(booking.status);
+
+  return (
+    <section>
+      <BackLink onClick={onBack}>All bookings</BackLink>
+      <PageTitle eyebrow={booking.id} title={booking.appliance}>
+        {booking.issue}
+      </PageTitle>
+
+      <div className="result-card">
+        <div className="result-row">
+          <b>Status</b>
+          <span className="status status-blue">{booking.status}</span>
+        </div>
+        <div className="result-row">
+          <b>Technician</b>
+          <span>{booking.tech}</span>
+        </div>
+        <div className="result-row">
+          <b>Preferred schedule</b>
+          <span>
+            {booking.date} · {booking.time}
+          </span>
+        </div>
+        <div className="result-row">
+          <b>Ownership</b>
+          <span>{booking.owner}</span>
+        </div>
+        <p className="demo-warning">
+          Demo profile – not a real or verified technician. Booking requests are not confirmed until
+          accepted and required owner authorization is complete.
+        </p>
+      </div>
+
+      <h2 className="subheading">Booking progress</h2>
+      <div className="timeline">
+        {BOOKING_STATUSES.map((status, index) => (
+          <div key={status} className={'timeline-step ' + (currentStep >= index ? 'done' : '')}>
+            <span />
+            {status}
+          </div>
+        ))}
+      </div>
+
+      {booking.status === 'Quote Sent' && (
+        <div className="quote-card">
+          <h3>Technician quotation</h3>
+          {/* NOTE (kept from the original): fixed amounts, not the technician's actual quote. */}
+          <p>Labor ₱650 · Parts ₱0 · Extra fees ₱0</p>
+          <small>
+            Review all costs and terms before approving. No repair work starts without your
+            approval.
+          </small>
+          <div className="button-row">
+            <button className="primary-btn" onClick={() => onApproveQuote(booking.id)}>
+              Approve quote
+            </button>
+            <button className="secondary-btn" onClick={() => onDeclineQuote(booking.id)}>
+              Decline
+            </button>
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}
+
+================================================================================
+File: src/components/BookingRequestModal.jsx
+================================================================================
+import { ArrowRight, FileText, X } from 'lucide-react';
+
+// NOTE (kept from the original): date, contact number, ownership and the
+// permission checkbox are uncontrolled and are not saved with the booking.
+export default function BookingRequestModal({
+  technicians,
+  selectedTech,
+  onSelectTechId,
+  onClose,
+  onSubmit,
+}) {
+  return (
+    <div className="modal-backdrop">
+      <div className="booking-modal">
+        <button className="modal-close" onClick={onClose}>
+          <X />
+        </button>
+        <span className="eyebrow">NEW SERVICE REQUEST</span>
+        <h2>Request a booking</h2>
+        <p>
+          Choose a sample technician. This request is saved locally and is not sent to a real
+          provider.
+        </p>
+
+        <label className="field-label">Technician</label>
+        <select
+          className="field"
+          value={selectedTech.id}
+          onChange={(event) => onSelectTechId(Number(event.target.value))}
+        >
+          {technicians.map((tech) => (
+            <option key={tech.id} value={tech.id}>
+              {tech.name} · {tech.skill}
+            </option>
+          ))}
+        </select>
+
+        <label className="field-label">Preferred date</label>
+        <input className="field" type="date" defaultValue="2026-11-25" />
+
+        <label className="field-label">Contact number</label>
+        <input className="field" type="tel" placeholder="09XX XXX XXXX" />
+
+        <label className="field-label">Ownership</label>
+        <select className="field">
+          <option>Own appliance</option>
+          <option>Shared appliance</option>
+          <option>Landlord-owned</option>
+        </select>
+
+        <label className="consent">
+          <input type="checkbox" defaultChecked /> I confirm I have permission to request service
+          for this appliance.
+        </label>
+
+        <div className="notice-box">
+          <FileText size={18} />
+          <span>
+            Indicative estimate only. Placeholder inspection fee ₱49–₱99; final labor and parts are
+            set after inspection and customer approval.
+          </span>
+        </div>
+
+        <button className="primary-btn full" onClick={onSubmit}>
+          Submit request <ArrowRight size={17} />
+        </button>
+      </div>
+    </div>
+  );
+}
+
+================================================================================
+File: src/components/BookingsPage.jsx
+================================================================================
+import BookingCard from './BookingCard.jsx';
+import PageTitle from './PageTitle.jsx';
+
+export default function BookingsPage({ bookings, statusFilter, onStatusFilterChange, onOpenBooking }) {
+  const statuses = [...new Set(bookings.map((b) => b.status))];
+  const visible = bookings.filter((b) => statusFilter === 'All' || b.status === statusFilter);
+
+  return (
+    <section>
+      <PageTitle eyebrow="SERVICE REQUESTS" title="My bookings">
+        Track every request and approval step.
+      </PageTitle>
+      <div className="filter-row">
+        <select value={statusFilter} onChange={(event) => onStatusFilterChange(event.target.value)}>
+          <option>All</option>
+          {statuses.map((status) => (
+            <option key={status}>{status}</option>
+          ))}
+        </select>
+        <span>{visible.length} records</span>
+      </div>
+      {visible.map((booking) => (
+        <BookingCard key={booking.id} booking={booking} onOpen={() => onOpenBooking(booking)} />
+      ))}
+    </section>
+  );
+}
+
+================================================================================
+File: src/components/BottomNav.jsx
+================================================================================
+import {
+  Activity,
+  CalendarDays,
+  ClipboardList,
+  House,
+  MessageCircle,
+  Settings,
+  ShieldCheck,
+  User,
+  Wrench,
+} from 'lucide-react';
+
+// Tab labels are also page names. They are not translated in the original.
+const NAV_ITEMS_BY_ROLE = {
+  Customer: [
+    ['Home', House],
+    ['Diagnose', Activity],
+    ['Bookings', ClipboardList],
+    ['Messages', MessageCircle],
+    ['Profile', User],
+  ],
+  Technician: [
+    ['Jobs', ClipboardList],
+    ['Bookings', CalendarDays],
+    ['Earnings', Activity],
+    ['Profile', User],
+  ],
+  Admin: [
+    ['Admin', ShieldCheck],
+    ['Bookings', ClipboardList],
+    ['Technicians', Wrench],
+    ['Settings', Settings],
+  ],
+};
+
+export default function BottomNav({ role, page, onNavigate }) {
+  const items = NAV_ITEMS_BY_ROLE[role] ?? NAV_ITEMS_BY_ROLE.Admin;
+  return (
+    <nav className="bottom-nav">
+      {items.map(([label, Icon]) => (
+        <button key={label} className={page === label ? 'active' : ''} onClick={() => onNavigate(label)}>
+          <Icon size={19} />
+          <small>{label}</small>
+        </button>
+      ))}
+    </nav>
+  );
+}
+
+================================================================================
+File: src/components/CategoryGrid.jsx
+================================================================================
+import { APPLIANCES, APPLIANCE_EMOJIS } from '../data/appliances.js';
+
+export default function CategoryGrid({ limit = APPLIANCES.length, onPick }) {
+  return (
+    <div className="category-grid">
+      {APPLIANCES.slice(0, limit).map((appliance, index) => (
+        <button key={appliance} className="category" onClick={() => onPick(appliance)}>
+          <span>{APPLIANCE_EMOJIS[index]}</span>
+          <small>{appliance}</small>
+        </button>
+      ))}
+    </div>
+  );
+}
+
+================================================================================
+File: src/components/DiagnosePage.jsx
+================================================================================
+import { Activity, ArrowRight, Check, CircleCheck, ShieldCheck } from 'lucide-react';
+import { APPLIANCES } from '../data/appliances.js';
+import { SAFETY_WARNING_SIGNS, SYMPTOMS_BY_APPLIANCE } from '../data/symptoms.js';
+import BackLink from './BackLink.jsx';
+import PageTitle from './PageTitle.jsx';
+import { DIAGNOSIS_DISCLAIMER } from '../data/constants.js';
+
+// NOTE (kept from the original): "Not draining" is not a real symptom option,
+// and only the first selected symptom decides the result.
+function possibleProblem(firstSymptom) {
+  if (firstSymptom === 'Not cooling') return 'Cooling system or airflow issue';
+  if (firstSymptom === 'Not draining' || firstSymptom === 'Won’t drain') return 'Drainage or filter obstruction';
+  return 'Component or connection issue';
+}
+
+function DiagnoseForm({ appliance, onApplianceChange, symptoms, onToggleSymptom, safetyFlags, onSafetyFlagsChange, onSubmit }) {
+  const options = SYMPTOMS_BY_APPLIANCE[appliance] || SYMPTOMS_BY_APPLIANCE.Other;
+  return (
+    <>
+      <PageTitle eyebrow="GUIDED ASSESSMENT · OFFLINE" title="Fixora Diagnose">
+        Tell us what is happening. This gives preliminary guidance only.
+      </PageTitle>
+      <div className="progress">
+        <span style={{ width: symptoms.length ? '70%' : '35%' }} />
+      </div>
+
+      <label className="field-label">1. What appliance needs repair?</label>
+      <select className="field" value={appliance} onChange={(event) => onApplianceChange(event.target.value)}>
+        {APPLIANCES.map((a) => (
+          <option key={a}>{a}</option>
+        ))}
+      </select>
+
+      <label className="field-label">
+        2. What symptoms are you experiencing? <small>(Select all that apply)</small>
+      </label>
+      <div className="symptom-grid">
+        {options.map((symptom) => {
+          const selected = symptoms.includes(symptom);
+          return (
+            <button
+              key={symptom}
+              className={selected ? 'symptom selected' : 'symptom'}
+              onClick={() => onToggleSymptom(symptom)}
+            >
+              {selected && <Check size={15} />} {symptom}
+            </button>
+          );
+        })}
+      </div>
+
+      <label className="field-label">3. Any safety warning signs?</label>
+      <div className="safety-options">
+        {SAFETY_WARNING_SIGNS.map((sign) => (
+          <label key={sign}>
+            <input
+              type="checkbox"
+              checked={safetyFlags.includes(sign)}
+              onChange={(event) =>
+                onSafetyFlagsChange((flags) =>
+                  event.target.checked ? [...flags, sign] : flags.filter((f) => f !== sign),
+                )
+              }
+            />
+            {sign}
+          </label>
+        ))}
+      </div>
+
+      <div className="notice-box">
+        <ShieldCheck size={18} />
+        <span>
+          Never open live electrical parts. Only try harmless checks such as checking an accessible
+          plug, cleaning a removable filter, or replacing a remote battery.
+        </span>
+      </div>
+      <button className="primary-btn full" onClick={onSubmit}>
+        See preliminary guidance <ArrowRight size={17} />
+      </button>
+    </>
+  );
+}
+
+function DiagnoseResult({ t, appliance, symptoms, onFindTechnician, onEditAnswers }) {
+  return (
+    <>
+      <div className="result-head">
+        <span className="result-icon">
+          <Activity />
+        </span>
+        <span className="eyebrow">PRELIMINARY RESULT</span>
+        <h1>Possible issue identified</h1>
+        <p>Based on the symptoms you selected: {symptoms.join(', ')}.</p>
+      </div>
+
+      <div className="result-card">
+        <div className="result-row">
+          <b>Possible problem</b>
+          <span className="confidence">Medium confidence</span>
+        </div>
+        <h3>{possibleProblem(symptoms[0])}</h3>
+        <p>
+          Your answers may point to this issue, but other causes are possible. A technician needs
+          to inspect the appliance.
+        </p>
+        <div className="result-row">
+          <b>Recommended specialization</b>
+          <span>{appliance}</span>
+        </div>
+        <div className="result-row">
+          <b>Urgency</b>
+          <span className="status status-warn">Medium · Arrange inspection</span>
+        </div>
+        <div className="result-row">
+          <b>{t.cost}</b>
+          <span>Not yet validated</span>
+        </div>
+        <small>Indicative estimate – final price set by the technician after inspection.</small>
+      </div>
+
+      <div className="notice-box">
+        <CircleCheck size={18} />
+        <span>
+          Safe checks: confirm the appliance is plugged into an accessible, undamaged outlet; check
+          user-removable filters or settings only.
+        </span>
+      </div>
+      <p className="disclaimer">{DIAGNOSIS_DISCLAIMER}</p>
+      <button className="primary-btn full" onClick={onFindTechnician}>
+        Find a technician <ArrowRight size={17} />
+      </button>
+      <button className="secondary-btn full" onClick={onEditAnswers}>
+        Edit answers
+      </button>
+    </>
+  );
+}
+
+export default function DiagnosePage({ showResult, onBack, ...props }) {
+  return (
+    <section>
+      <BackLink onClick={onBack} />
+      {showResult ? <DiagnoseResult {...props} /> : <DiagnoseForm {...props} />}
+    </section>
+  );
+}
+
+================================================================================
+File: src/components/EarningsPage.jsx
+================================================================================
+import PageTitle from './PageTitle.jsx';
+
+export default function EarningsPage() {
+  return (
+    <section>
+      <PageTitle title="Earnings overview">Illustrative calculation for the academic pilot.</PageTitle>
+      <div className="metric-grid">
+        <div className="metric">
+          <small>Gross labor</small>
+          <b>₱1,000</b>
+        </div>
+        <div className="metric">
+          <small>Platform commission · 18%</small>
+          <b>₱180</b>
+        </div>
+        <div className="metric">
+          <small>Technician share</small>
+          <b>₱820</b>
+        </div>
+      </div>
+      <p className="disclaimer">Demo figures only. No real transactions or payouts are processed.</p>
+      <div className="result-card">
+        <h3>Coming soon</h3>
+        <p>Technician Pro ₱299/month – Coming soon (not active).</p>
+      </div>
+    </section>
+  );
+}
+
+================================================================================
+File: src/components/HomePage.jsx
+================================================================================
+import { Activity, ArrowRight, Camera, MapPin, ShieldCheck, Wrench } from 'lucide-react';
+import BookingCard from './BookingCard.jsx';
+import CategoryGrid from './CategoryGrid.jsx';
+
+export default function HomePage({
+  t,
+  activeBooking,
+  onOpenSnap,
+  onStartDiagnosis,
+  onOpenBooking,
+  onNavigate,
+  onPickCategory,
+}) {
+  return (
+    <section>
+      <div className="welcome">
+        <div>
+          <span className="eyebrow">GOOD DAY, DEMO CUSTOMER</span>
+          <h1>{t.hello}</h1>
+          <p>{t.find}. Transparent costs, clear updates, and repair records.</p>
+        </div>
+        <div className="welcome-icon">
+          <Wrench size={34} />
+        </div>
+      </div>
+
+      <div className="location">
+        <MapPin size={15} />
+        {t.nearby}
+        <span>Change</span>
+      </div>
+
+      <div className="hero-actions">
+        <button className="hero-card snap-card" onClick={onOpenSnap}>
+          <span className="hero-icon">
+            <Camera />
+          </span>
+          <span className="hero-tag">BETA</span>
+          <b>{t.snap}</b>
+          <small>Get guidance from a photo and your answers</small>
+          <strong>
+            Try Snap <ArrowRight size={16} />
+          </strong>
+        </button>
+        <button className="hero-card diagnose-card" onClick={onStartDiagnosis}>
+          <span className="hero-icon">
+            <Activity />
+          </span>
+          <b>Fixora Diagnose</b>
+          <small>Answer a few questions about the problem</small>
+          <strong>
+            {t.start} <ArrowRight size={16} />
+          </strong>
+        </button>
+      </div>
+
+      {activeBooking && (
+        <>
+          <div className="section-head">
+            <h2>{t.active}</h2>
+            <button onClick={() => onNavigate('Bookings')}>{t.view}</button>
+          </div>
+          <BookingCard booking={activeBooking} onOpen={() => onOpenBooking(activeBooking)} />
+        </>
+      )}
+
+      <div className="section-head">
+        <h2>{t.services}</h2>
+        <button onClick={() => onNavigate('Services')}>{t.view}</button>
+      </div>
+      <CategoryGrid limit={8} onPick={onPickCategory} />
+
+      <div className="safety-tip">
+        <ShieldCheck />
+        <div>
+          <b>{t.safety}</b>
+          <p>
+            If you notice smoke, sparks, burning smell, or electric shock, stop using the appliance
+            and seek qualified help.
+          </p>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+================================================================================
+File: src/components/JobsPage.jsx
+================================================================================
+import { isActiveBooking } from '../data/bookings.js';
+import PageTitle from './PageTitle.jsx';
+
+export default function JobsPage({ bookings, onAccept, onDecline, onPrepareQuote }) {
+  return (
+    <section>
+      <PageTitle eyebrow="TECHNICIAN WORKSPACE" title="Job inbox">
+        Review customer requests and manage repair work.
+      </PageTitle>
+      {bookings.filter(isActiveBooking).map((job) => (
+        <div className="job-card" key={job.id}>
+          <div className="result-row">
+            <b>{job.appliance}</b>
+            <span className="status status-blue">{job.status}</span>
+          </div>
+          <p>{job.issue}</p>
+          <small>
+            {job.id} · {job.customer} · {job.date}
+          </small>
+          <div className="button-row">
+            <button className="primary-btn" onClick={() => onAccept(job.id)}>
+              Accept
+            </button>
+            <button className="secondary-btn" onClick={() => onDecline(job.id)}>
+              Decline
+            </button>
+            <button className="secondary-btn" onClick={() => onPrepareQuote(job)}>
+              Prepare quote
+            </button>
+          </div>
+        </div>
+      ))}
+    </section>
+  );
+}
+
+================================================================================
+File: src/components/MessagesPage.jsx
+================================================================================
+import { MessageCircle } from 'lucide-react';
+import PageTitle from './PageTitle.jsx';
+
+export default function MessagesPage() {
+  return (
+    <section>
+      <PageTitle title="Messages">Simple local notes for this device demo.</PageTitle>
+      <div className="empty-state">
+        <MessageCircle size={34} />
+        <h3>No conversations yet</h3>
+        <p>
+          Messages will appear here when a booking has an active technician conversation.
+          Multi-device chat requires a connected backend.
+        </p>
+      </div>
+    </section>
+  );
+}
+
+================================================================================
+File: src/components/PageTitle.jsx
+================================================================================
+export default function PageTitle({ eyebrow, title, children }) {
+  return (
+    <div className="page-title">
+      {eyebrow && <span className="eyebrow">{eyebrow}</span>}
+      <h1>{title}</h1>
+      <p>{children}</p>
+    </div>
+  );
+}
+
+================================================================================
+File: src/components/ProfilePage.jsx
+================================================================================
+import {
+  Activity,
+  ChevronRight,
+  Download,
+  FileText,
+  Languages,
+  Settings,
+  ShieldCheck,
+  Smartphone,
+} from 'lucide-react';
+import PageTitle from './PageTitle.jsx';
+
+// Used for both the "Profile" (Customer, Technician) and "Settings" (Admin) tabs.
+export default function ProfilePage({
+  page,
+  role,
+  lang,
+  onToggleLang,
+  largeText,
+  onToggleLargeText,
+  onToast,
+  onResetDemo,
+  onOpenAbout,
+  onInstall,
+}) {
+  return (
+    <section>
+      <PageTitle title={page === 'Profile' ? 'Your profile' : 'Settings'}>
+        Manage your local demo experience.
+      </PageTitle>
+
+      <div className="profile-card">
+        {/* NOTE (kept from the original): always "Demo Customer", whatever the role. */}
+        <div className="profile-avatar">DC</div>
+        <div>
+          <b>Demo Customer</b>
+          <small>Local demo account · {role}</small>
+        </div>
+      </div>
+
+      <div className="settings-list">
+        {/* Only rendered when the app can be installed (hidden once installed). */}
+        {onInstall && (
+          <button onClick={onInstall}>
+            <Download />Install FIXORA app <ChevronRight />
+          </button>
+        )}
+        <button onClick={onToggleLang}>
+          <Languages />Language <span>{lang === 'en' ? 'English' : 'Filipino'}</span>
+        </button>
+        <button onClick={onToggleLargeText}>
+          <Smartphone />Large text <span>{largeText ? 'On' : 'Off'}</span>
+        </button>
+        <button
+          onClick={() =>
+            onToast('High contrast theme is enabled by the system color scheme in this pilot.')
+          }
+        >
+          <Activity />Accessibility <ChevronRight />
+        </button>
+        <button onClick={() => onToast('Your demo data is stored locally in this browser on this device.')}>
+          <ShieldCheck />Privacy &amp; data <ChevronRight />
+        </button>
+        <button onClick={onResetDemo}>
+          <Settings />Reset demo data <ChevronRight />
+        </button>
+        <button onClick={onOpenAbout}>
+          <FileText />About FIXORA <ChevronRight />
+        </button>
+      </div>
+    </section>
+  );
+}
+
+================================================================================
+File: src/components/QuotePage.jsx
+================================================================================
+import { Fragment } from 'react';
+import BackLink from './BackLink.jsx';
+import PageTitle from './PageTitle.jsx';
+
+const FIELDS = [
+  ['labor', 'Labor (₱)', 'number'],
+  ['parts', 'Parts (₱)', 'number'],
+  ['extra', 'Extra fees (₱)', 'number'],
+  ['warranty', 'Warranty terms', undefined],
+];
+
+export default function QuotePage({ quote, onQuoteChange, onBack, onSend }) {
+  const total = Number(quote.labor || 0) + Number(quote.parts || 0) + Number(quote.extra || 0);
+
+  return (
+    <section>
+      <BackLink onClick={onBack}>Back to jobs</BackLink>
+      <PageTitle title="Prepare quotation">
+        Send a transparent final quote for customer approval.
+      </PageTitle>
+      <div className="result-card">
+        {FIELDS.map(([key, label, type]) => (
+          <Fragment key={key}>
+            <label className="field-label">{label}</label>
+            <input
+              className="field"
+              type={type}
+              value={quote[key]}
+              onChange={(event) => onQuoteChange({ ...quote, [key]: event.target.value })}
+            />
+          </Fragment>
+        ))}
+        <div className="result-row total">
+          <b>Total quote</b>
+          <b>₱{total.toLocaleString('en-PH', { minimumFractionDigits: 2 })}</b>
+        </div>
+        <button className="primary-btn full" onClick={onSend}>
+          Send quote for approval
+        </button>
+      </div>
+    </section>
+  );
+}
+
+================================================================================
+File: src/components/RoleStrip.jsx
+================================================================================
+import { Languages } from 'lucide-react';
+import { ROLES } from '../data/constants.js';
+
+export default function RoleStrip({ t, role, onRoleChange, lang, onToggleLang }) {
+  return (
+    <div className="role-strip">
+      <span>
+        <span className="live-dot" /> {t.demo}
+      </span>
+      <select
+        aria-label="Switch demo role"
+        value={role}
+        onChange={(event) => onRoleChange(event.target.value)}
+      >
+        {ROLES.map((r) => (
+          <option key={r}>{r}</option>
+        ))}
+      </select>
+      <button onClick={onToggleLang} className="lang-btn">
+        <Languages size={15} />
+        {lang === 'en' ? 'EN' : 'FIL'}
+      </button>
+    </div>
+  );
+}
+
+================================================================================
+File: src/components/SafetyAlertModal.jsx
+================================================================================
+import { TriangleAlert, X } from 'lucide-react';
+
+export default function SafetyAlertModal({ onClose, onRequestElectrician }) {
+  return (
+    <div className="modal-backdrop">
+      <div className="safety-modal">
+        <div className="safety-symbol">
+          <TriangleAlert size={30} />
+        </div>
+        <button className="modal-close" onClick={onClose}>
+          <X />
+        </button>
+        <h2>Stop. Safety alert.</h2>
+        <p>Your answers indicate a possible electrical or fire hazard.</p>
+        <ul>
+          <li>Stop using the appliance immediately.</li>
+          <li>Unplug it only if it is safe to do so.</li>
+          <li>Turn off the breaker if you can do so safely.</li>
+          <li>Keep away from water. Do not attempt repairs.</li>
+          <li>Call emergency services if there is fire or injury.</li>
+        </ul>
+        <b>Do not touch exposed wires or open electrical equipment.</b>
+        <button className="danger-btn full" onClick={onRequestElectrician}>
+          Request an electrician
+        </button>
+      </div>
+    </div>
+  );
+}
+
+================================================================================
+File: src/components/ServicesPage.jsx
+================================================================================
+import CategoryGrid from './CategoryGrid.jsx';
+import PageTitle from './PageTitle.jsx';
+
+export default function ServicesPage({ onPickCategory }) {
+  return (
+    <section>
+      <PageTitle title="All services">Select a service to begin a guided assessment.</PageTitle>
+      <CategoryGrid onPick={onPickCategory} />
+    </section>
+  );
+}
+
+================================================================================
+File: src/components/SnapPage.jsx
+================================================================================
+import { ArrowRight, Camera } from 'lucide-react';
+import { APPLIANCES } from '../data/appliances.js';
+import BackLink from './BackLink.jsx';
+import PageTitle from './PageTitle.jsx';
+import { DIAGNOSIS_DISCLAIMER } from '../data/constants.js';
+
+export default function SnapPage({
+  appliance,
+  onApplianceChange,
+  photo,
+  onPhotoChange,
+  description,
+  onDescriptionChange,
+  consent,
+  onConsentChange,
+  submitted,
+  onSubmit,
+  onBack,
+  onStartDiagnosis,
+}) {
+  return (
+    <section>
+      <BackLink onClick={onBack} />
+      <PageTitle eyebrow="BETA FEATURE" title="Fixora Snap">
+        Attach a photo and describe the issue. Offline mode uses your answers only, not image
+        recognition.
+      </PageTitle>
+
+      {submitted ? (
+        <div className="result-card">
+          <span className="beta-pill">OFFLINE FALLBACK</span>
+          <h2>Guidance based on your description</h2>
+          <p>
+            Photo analysis is not active in offline mode; guidance is based on your answers.{' '}
+            {photo ? 'Your selected photo was not uploaded or analyzed.' : ''}
+          </p>
+          <h3>{appliance}</h3>
+          <p>{description || 'No written description provided.'}</p>
+          <div className="confidence">Low confidence · Needs confirmation</div>
+          <p className="disclaimer">{DIAGNOSIS_DISCLAIMER}</p>
+          <button className="primary-btn full" onClick={onStartDiagnosis}>
+            Answer a few questions
+          </button>
+        </div>
+      ) : (
+        <>
+          <label className="field-label">Choose appliance</label>
+          <select className="field" value={appliance} onChange={(event) => onApplianceChange(event.target.value)}>
+            {APPLIANCES.map((a) => (
+              <option key={a}>{a}</option>
+            ))}
+          </select>
+
+          <label className="upload-zone">
+            <Camera size={27} />
+            <b>{photo ? photo.name : 'Add a photo (optional)'}</b>
+            <small>Up to 3 images · stored on this device in demo mode</small>
+            <input
+              type="file"
+              accept="image/*"
+              onChange={(event) => onPhotoChange(event.target.files?.[0] || null)}
+            />
+          </label>
+
+          <label className="field-label">Describe the problem</label>
+          <textarea
+            className="field textarea"
+            placeholder="Example: The air conditioner is running but not cooling..."
+            value={description}
+            onChange={(event) => onDescriptionChange(event.target.value)}
+          />
+
+          <label className="consent">
+            <input
+              type="checkbox"
+              checked={consent}
+              onChange={(event) => onConsentChange(event.target.checked)}
+            />{' '}
+            I understand that any media stays on this device in offline demo mode. Sending media to
+            an external AI service would require separate explicit consent.
+          </label>
+
+          <button
+            className="primary-btn full"
+            disabled={!consent || (!description.trim() && !photo)}
+            onClick={onSubmit}
+          >
+            Generate preliminary guidance <ArrowRight size={17} />
+          </button>
+        </>
+      )}
+    </section>
+  );
+}
+
+================================================================================
+File: src/components/TechniciansPage.jsx
+================================================================================
+import { Wrench } from 'lucide-react';
+import PageTitle from './PageTitle.jsx';
+
+export default function TechniciansPage({ technicians, onToggleVerified }) {
+  return (
+    <section>
+      <PageTitle title="Technician verification">
+        Only explicitly approved profiles can receive a Verified label. Demo profiles are not real
+        people.
+      </PageTitle>
+      {technicians.map((tech) => (
+        <div className="tech-card" key={tech.id}>
+          <div className="tech-avatar">
+            <Wrench />
+          </div>
+          <div className="tech-info">
+            <b>{tech.name}</b>
+            <small>
+              {tech.skill} · {tech.years} years · {tech.area}
+            </small>
+            <span className={tech.verified ? 'verified' : 'pending'}>
+              {tech.verified ? 'Verified by demo admin' : 'Pending verification'}
+            </span>
+            <small>Demo profile – not a real or verified technician</small>
+          </div>
+          <button className="secondary-btn" onClick={() => onToggleVerified(tech.id)}>
+            {tech.verified ? 'Revoke' : 'Verify'}
+          </button>
+        </div>
+      ))}
+    </section>
+  );
+}
+
+================================================================================
+File: src/components/Toast.jsx
+================================================================================
+export default function Toast({ message }) {
+  if (!message) return null;
+  return (
+    <div className="toast" role="status">
+      {message}
+    </div>
+  );
+}
+
+================================================================================
+File: src/components/TopBar.jsx
+================================================================================
+import { Bell } from 'lucide-react';
+import { LOGO_SRC } from '../data/constants.js';
+
+export default function TopBar({ role, onNotifications, onAvatarClick }) {
+  return (
+    <header className="topbar">
+      <div className="brand">
+        <img src={LOGO_SRC} alt="FIXORA logo" />
+        <div>
+          <b>FIXORA</b>
+          <small>Fix it Fast, Make it Last!</small>
+        </div>
+      </div>
+      <div className="top-actions">
+        <span className="pilot-pill">PILOT / PROTOTYPE</span>
+        <button className="icon-btn" aria-label="Notifications" onClick={onNotifications}>
+          <Bell size={19} />
+        </button>
+        <button className="avatar" onClick={onAvatarClick}>
+          {role[0]}
+        </button>
+      </div>
+    </header>
+  );
+}
+
+================================================================================
+File: src/data/appliances.js
+================================================================================
+export const APPLIANCES = [
+  'Air conditioner',
+  'Refrigerator / freezer',
+  'Washing machine',
+  'Television',
+  'Electric fan',
+  'Rice cooker / kitchen appliance',
+  'Microwave / oven',
+  'Water dispenser',
+  'Electric stove / induction',
+  'Lighting & switches',
+  'Outlets & wiring',
+  'Other',
+];
+
+// Same order as APPLIANCES. The Home page shows only the first 8.
+export const APPLIANCE_EMOJIS = ['❄️', '🧊', '🫧', '📺', '🌀', '🍚', '♨️', '🚰', '🍳', '💡', '🔌', '🧰'];
+
+================================================================================
+File: src/data/bookings.js
+================================================================================
+import { SEED_TECHNICIANS as T } from './technicians.js';
+
+// Every step shown in the booking-detail timeline, in order.
+export const BOOKING_STATUSES = [
+  'Requested',
+  'Technician Accepted',
+  'Owner Authorization',
+  'Confirmed',
+  'Technician En Route',
+  'Inspection Done',
+  'Quote Sent',
+  'Repair In Progress',
+  'Completed',
+  'Rated',
+];
+
+export const isActiveBooking = (booking) => !['Completed', 'Rated'].includes(booking.status);
+
+export const SEED_BOOKINGS = [
+  { id: 'FX-1001', appliance: 'Air conditioner', issue: 'Not cooling', tech: T[0].name, status: 'Requested', customer: 'Demo Student', owner: 'Own appliance', date: '2026-11-22', time: '10:00 AM', created: 'Demo record' },
+  { id: 'FX-1002', appliance: 'Refrigerator / freezer', issue: 'Not cold', tech: T[2].name, status: 'Technician Accepted', customer: 'Demo Café Owner', owner: 'Own appliance', date: '2026-11-23', time: '1:00 PM', created: 'Demo record' },
+  { id: 'FX-1003', appliance: 'Washing machine', issue: 'Won’t drain', tech: T[3].name, status: 'Confirmed', customer: 'Demo Dorm Owner', owner: 'Shared appliance', date: '2026-11-24', time: '2:00 PM', created: 'Demo record' },
+  { id: 'FX-1004', appliance: 'Television', issue: 'No picture', tech: T[4].name, status: 'Repair In Progress', customer: 'Demo Student', owner: 'Own appliance', date: '2026-11-20', time: '4:00 PM', created: 'Demo record' },
+  { id: 'FX-1005', appliance: 'Electric fan', issue: 'Slow rotation', tech: T[5].name, status: 'Completed', customer: 'Demo Café Owner', owner: 'Own appliance', date: '2026-11-18', time: '9:00 AM', created: 'Demo record' },
+  { id: 'FX-1006', appliance: 'Rice cooker / kitchen appliance', issue: 'Not heating', tech: T[6].name, status: 'Quote Sent', customer: 'Demo Dorm Owner', owner: 'Landlord-owned', date: '2026-11-21', time: '11:00 AM', created: 'Demo record' },
+  { id: 'FX-1007', appliance: 'Water dispenser', issue: 'Leaking', tech: T[8].name, status: 'Requested', customer: 'Demo Student', owner: 'Own appliance', date: '2026-11-25', time: '3:00 PM', created: 'Demo record' },
+  { id: 'FX-1008', appliance: 'Lighting & switches', issue: 'Flickering', tech: T[9].name, status: 'Rated', customer: 'Demo Café Owner', owner: 'Own appliance', date: '2026-11-17', time: '9:00 AM', created: 'Demo record' },
+];
+
+================================================================================
+File: src/data/constants.js
+================================================================================
+// Absolute path, as in the original build (served from public/resources/).
+export const LOGO_SRC = '/resources/fixora-logo.png';
+
+export const ROLES = ['Customer', 'Technician', 'Admin'];
+
+export const DIAGNOSIS_DISCLAIMER =
+  'This is preliminary guidance, not a professional diagnosis. A qualified technician must inspect the appliance and confirm the fault and final cost.';
+
+================================================================================
+File: src/data/symptoms.js
+================================================================================
+export const SYMPTOMS_BY_APPLIANCE = {
+  'Air conditioner': ['Not cooling', 'Water leaking', 'Loud noise', 'Bad smell', 'Not turning on', 'Ice buildup', 'Remote not working'],
+  'Refrigerator / freezer': ['Not cold', 'Over-freezing', 'Noisy', 'Water pooling', 'Frost buildup', 'Door seal issue', 'Compressor clicking'],
+  'Washing machine': ['Won’t spin', 'Won’t drain', 'Leaking', 'Excessive vibration', 'Door lock error', 'Not starting', 'Error code'],
+  Television: ['No power', 'No picture', 'Lines / dead pixels', 'No sound', 'Backlight issue', 'HDMI not detected'],
+  'Electric fan': ['Not turning on', 'Slow rotation', 'Unusual noise', 'Wobbling', 'Burning smell'],
+  'Rice cooker / kitchen appliance': ['Not heating', 'Does not switch on', 'Overheating', 'Damaged cord', 'Unusual smell'],
+  'Microwave / oven': ['Not heating', 'Turntable not moving', 'Sparks inside', 'Door not closing', 'Not turning on'],
+  'Water dispenser': ['No water flow', 'Not cooling', 'Not heating', 'Leaking', 'Unusual noise'],
+  'Electric stove / induction': ['Not heating', 'Error code', 'Uneven heating', 'Not turning on', 'Sparks'],
+  'Lighting & switches': ['Light not working', 'Flickering', 'Switch feels hot', 'Buzzing sound'],
+  'Outlets & wiring': ['Outlet not working', 'Sparks', 'Burning smell', 'Warm outlet', 'Breaker trips'],
+  Other: ['Not turning on', 'Unusual noise', 'Leaking', 'Overheating', 'Other symptom'],
+};
+
+// A selected symptom containing any of these (case-insensitive) triggers the safety alert.
+export const HAZARD_KEYWORDS = [
+  'burning smell',
+  'smoke',
+  'sparks',
+  'melted plug',
+  'electric shock',
+  'tingling',
+  'water near electrical',
+  'gas smell',
+];
+
+// Checkboxes in step 3 of Fixora Diagnose. Ticking any of them triggers the safety alert.
+export const SAFETY_WARNING_SIGNS = [
+  'Burning smell or smoke',
+  'Sparks or melted plug',
+  'Electric shock or tingling',
+  'Water near electrical parts',
+  'Gas smell',
+];
+
+================================================================================
+File: src/data/technicians.js
+================================================================================
+export const SEED_TECHNICIANS = [
+  { id: 1, name: 'Marco D. Santos', skill: 'Air conditioner', years: 6, area: 'Alangilan', rating: '4.8', available: 'Today', verified: false },
+  { id: 2, name: 'J. Reyes Electrical Services', skill: 'Outlets & wiring', years: 8, area: 'Alangilan', rating: '4.9', available: 'Today', verified: false },
+  { id: 3, name: 'Paolo M. Cruz', skill: 'Refrigerator / freezer', years: 4, area: 'Batangas City', rating: '4.7', available: 'This week', verified: false },
+  { id: 4, name: 'Ana L. Mendoza', skill: 'Washing machine', years: 5, area: 'Alangilan', rating: '4.9', available: 'Today', verified: false },
+  { id: 5, name: 'R. Villanueva Appliance Repair', skill: 'Television', years: 7, area: 'Alangilan', rating: '4.6', available: 'This week', verified: false },
+  { id: 6, name: 'Nico B. Flores', skill: 'Electric fan', years: 3, area: 'Alangilan', rating: '4.7', available: 'Today', verified: false },
+  { id: 7, name: 'Batangas Home Tech', skill: 'Rice cooker / kitchen appliance', years: 9, area: 'Batangas City', rating: '4.8', available: 'This week', verified: false },
+  { id: 8, name: 'L. Garcia', skill: 'Microwave / oven', years: 4, area: 'Alangilan', rating: '4.5', available: 'Today', verified: false },
+  { id: 9, name: 'C. Dela Cruz', skill: 'Water dispenser', years: 5, area: 'Alangilan', rating: '4.6', available: 'Today', verified: false },
+  { id: 10, name: 'M. Bautista', skill: 'Lighting & switches', years: 6, area: 'Batangas City', rating: '4.8', available: 'This week', verified: false },
+].map((tech) => ({ ...tech, demo: true }));
+
+================================================================================
+File: src/data/translations.js
+================================================================================
+// Only these strings are translated in the original app; everything else is English only.
+export const TRANSLATIONS = {
+  en: {
+    home: 'Home',
+    diagnose: 'Diagnose',
+    bookings: 'Bookings',
+    messages: 'Messages',
+    profile: 'Profile',
+    snap: 'Fixora Snap',
+    hello: 'What needs fixing today?',
+    find: 'Find trusted repair help',
+    demo: 'DEMO MODE',
+    prototype: 'Academic startup prototype',
+    safety: 'Safety first',
+    services: 'Browse services',
+    active: 'Your active booking',
+    view: 'View all',
+    book: 'Request booking',
+    start: 'Start diagnosis',
+    cost: 'Indicative estimate',
+    nearby: 'Alangilan, Batangas City',
+  },
+  fil: {
+    home: 'Home',
+    diagnose: 'Mag-diagnose',
+    bookings: 'Bookings',
+    messages: 'Mensahe',
+    profile: 'Profile',
+    snap: 'Fixora Snap',
+    hello: 'Ano ang kailangang ipaayos?',
+    find: 'Humanap ng mapagkakatiwalaang technician',
+    demo: 'DEMO MODE',
+    prototype: 'Akademikong startup prototype',
+    safety: 'Unahin ang kaligtasan',
+    services: 'Mga serbisyo',
+    active: 'Aktibong booking mo',
+    view: 'Tingnan lahat',
+    book: 'Mag-request ng booking',
+    start: 'Simulan ang diagnosis',
+    cost: 'Tinatayang halaga',
+    nearby: 'Alangilan, Batangas City',
+  },
+};
+
+================================================================================
+File: src/hooks/useInstallPrompt.js
+================================================================================
+import { useEffect, useState } from 'react';
+
+const isStandalone = () =>
+  window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+
+// iPadOS reports itself as a Mac, so also check for touch support.
+const isIOS = () =>
+  /iphone|ipad|ipod/i.test(navigator.userAgent) ||
+  (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+
+/**
+ * Tracks whether the app can be installed.
+ * - Android / desktop Chrome & Edge fire `beforeinstallprompt`; we keep the event so the
+ *   app's own "Install" button can show the browser's install dialog later.
+ * - iOS Safari has no install API, so callers show "Add to Home Screen" instructions instead.
+ * Must be used in a component that is mounted from page load (App), because the
+ * browser fires `beforeinstallprompt` only once.
+ */
+export function useInstallPrompt() {
+  const [deferredPrompt, setDeferredPrompt] = useState(null);
+  const [installed, setInstalled] = useState(isStandalone);
+
+  useEffect(() => {
+    const onBeforeInstall = (event) => {
+      event.preventDefault();
+      setDeferredPrompt(event);
+    };
+    const onInstalled = () => {
+      setInstalled(true);
+      setDeferredPrompt(null);
+    };
+    window.addEventListener('beforeinstallprompt', onBeforeInstall);
+    window.addEventListener('appinstalled', onInstalled);
+    return () => {
+      window.removeEventListener('beforeinstallprompt', onBeforeInstall);
+      window.removeEventListener('appinstalled', onInstalled);
+    };
+  }, []);
+
+  /** Shows the browser's install dialog. Resolves to 'accepted', 'dismissed' or null. */
+  const promptInstall = async () => {
+    if (!deferredPrompt) return null;
+    deferredPrompt.prompt();
+    const { outcome } = await deferredPrompt.userChoice;
+    setDeferredPrompt(null);
+    return outcome;
+  };
+
+  return {
+    canPrompt: !installed && deferredPrompt !== null,
+    showIOSInstructions: !installed && isIOS(),
+    promptInstall,
+  };
+}
+
+================================================================================
+File: src/hooks/usePersistentState.js
+================================================================================
+import { useEffect, useState } from 'react';
+
+function readStored(key, fallback) {
+  try {
+    const raw = localStorage.getItem(key);
+    return raw ? JSON.parse(raw) : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+/** useState that is initialised from, and written back to, localStorage as JSON. */
+export function usePersistentState(key, fallback) {
+  const [value, setValue] = useState(() => readStored(key, fallback));
+  useEffect(() => {
+    localStorage.setItem(key, JSON.stringify(value));
+  }, [key, value]);
+  return [value, setValue];
+}
+
+================================================================================
+File: src/styles.css
+================================================================================
+@import "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Poppins:wght@500;600;700;800&display=swap";
+:root {
+  color: #1a2233;
+  font-synthesis: none;
+  text-rendering: optimizelegibility;
+  font-optical-sizing: auto;
+  background: #f7f9fc;
+  font-family:
+    Inter,
+    system-ui,
+    -apple-system,
+    BlinkMacSystemFont,
+    Segoe UI,
+    Roboto,
+    Noto Sans,
+    Ubuntu,
+    Cantarell,
+    Helvetica Neue,
+    sans-serif;
+  font-size: 14px;
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  background: #f7f9fc;
+  margin: 0;
+}
+.app {
+  background: #f7f9fc;
+  max-width: 760px;
+  min-height: 100vh;
+  margin: auto;
+  padding-bottom: 82px;
+}
+.topbar {
+  z-index: 5;
+  background: #fff;
+  border-bottom: 1px solid #e8edf4;
+  justify-content: space-between;
+  align-items: center;
+  height: 70px;
+  padding: 0 20px;
+  display: flex;
+  position: sticky;
+  top: 0;
+}
+.brand {
+  align-items: center;
+  gap: 10px;
+  display: flex;
+}
+.brand img {
+  -o-object-fit: contain;
+  object-fit: contain;
+  width: 44px;
+  height: 44px;
+}
+.brand b {
+  color: #1f4e96;
+  letter-spacing: 0.4px;
+  font: 800 20px Poppins;
+  display: block;
+}
+.brand small {
+  color: #687386;
+  margin-top: -3px;
+  font-size: 10px;
+  display: block;
+}
+.top-actions {
+  align-items: center;
+  gap: 10px;
+  display: flex;
+}
+.pilot-pill,
+.beta-pill {
+  letter-spacing: 0.5px;
+  color: #8a5600;
+  background: #fff1d9;
+  border-radius: 20px;
+  padding: 6px 8px;
+  font-size: 9px;
+  font-weight: 800;
+}
+.icon-btn,
+.avatar,
+.lang-btn {
+  color: #1f4e96;
+  background: #f1f4f9;
+  border: 0;
+  border-radius: 12px;
+  align-items: center;
+  gap: 5px;
+  padding: 9px;
+  display: flex;
+}
+.avatar {
+  color: #fff;
+  background: #1f4e96;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  font-weight: 700;
+}
+.role-strip {
+  color: #fff;
+  letter-spacing: 0.5px;
+  background: #16396f;
+  justify-content: space-between;
+  align-items: center;
+  height: 40px;
+  padding: 0 20px;
+  font-size: 10px;
+  display: flex;
+}
+.role-strip > span {
+  align-items: center;
+  gap: 7px;
+  font-weight: 800;
+  display: flex;
+}
+.live-dot {
+  background: #55d69a;
+  border-radius: 50%;
+  width: 7px;
+  height: 7px;
+}
+.role-strip select {
+  color: #fff;
+  background: 0 0;
+  border: 0;
+  margin-left: auto;
+  margin-right: 12px;
+  font-size: 11px;
+  font-weight: 600;
+}
+.role-strip option {
+  color: #1a2233;
+}
+.lang-btn {
+  color: #fff;
+  background: #31578e;
+  padding: 5px 8px;
+  font-size: 10px;
+}
+.content {
+  max-width: 620px;
+  margin: auto;
+  padding: 23px 19px 25px;
+}
+.welcome {
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  display: flex;
+}
+.eyebrow {
+  letter-spacing: 1.1px;
+  color: #f59a23;
+  font-size: 10px;
+  font-weight: 800;
+}
+.welcome h1,
+.page-title h1,
+.result-head h1 {
+  color: #000;
+  margin: 8px 0;
+  font: 700 25px/1.25 Poppins;
+}
+.welcome p,
+.page-title p,
+.result-head p {
+  color: #657084;
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.6;
+}
+.welcome-icon {
+  color: #1f4e96;
+  background: #e7eef9;
+  border-radius: 20px;
+  padding: 18px;
+}
+.location {
+  color: #58657a;
+  background: #fff;
+  border: 1px solid #e8edf4;
+  border-radius: 12px;
+  align-items: center;
+  gap: 7px;
+  margin: 20px 0;
+  padding: 11px 13px;
+  font-size: 11px;
+  display: flex;
+}
+.location span {
+  color: #1f4e96;
+  margin-left: auto;
+  font-weight: 700;
+}
+.hero-actions {
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin: 17px 0 26px;
+  display: grid;
+}
+.hero-card {
+  text-align: left;
+  border: 0;
+  border-radius: 18px;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 9px;
+  min-height: 178px;
+  padding: 15px;
+  display: flex;
+  position: relative;
+}
+.snap-card {
+  color: #754800;
+  background: #fff0d9;
+}
+.diagnose-card {
+  color: #16396f;
+  background: #e7eef9;
+}
+.hero-icon {
+  background: #ffffffa6;
+  border-radius: 12px;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  display: grid;
+}
+.hero-tag {
+  color: #995c00;
+  font-size: 9px;
+  font-weight: 800;
+  position: absolute;
+  top: 12px;
+  right: 12px;
+}
+.hero-card b {
+  font: 700 16px Poppins;
+}
+.hero-card small {
+  color: #687386;
+  min-height: 30px;
+  font-size: 11px;
+  line-height: 1.45;
+}
+.hero-card strong {
+  align-items: center;
+  gap: 5px;
+  margin-top: auto;
+  font-size: 11px;
+  display: flex;
+}
+.section-head {
+  justify-content: space-between;
+  align-items: center;
+  margin: 22px 0 12px;
+  display: flex;
+}
+.section-head h2,
+.subheading {
+  color: #000;
+  margin: 0;
+  font: 700 16px Poppins;
+}
+.section-head button,
+.back-link {
+  color: #1f4e96;
+  background: 0 0;
+  border: 0;
+  font-size: 11px;
+  font-weight: 700;
+}
+.category-grid {
+  grid-template-columns: repeat(4, 1fr);
+  gap: 9px;
+  display: grid;
+}
+.category {
+  color: #27334a;
+  background: #fff;
+  border: 1px solid #e8edf4;
+  border-radius: 14px;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  min-height: 94px;
+  padding: 10px 5px;
+  display: flex;
+}
+.category span {
+  font-size: 23px;
+}
+.category small {
+  text-align: center;
+  font-size: 10px;
+  line-height: 1.35;
+}
+.safety-tip,
+.notice-box {
+  color: #83570c;
+  background: #fff8e9;
+  border: 1px solid #f5dfb6;
+  border-radius: 14px;
+  align-items: flex-start;
+  gap: 12px;
+  margin: 18px 0;
+  padding: 13px;
+  display: flex;
+}
+.safety-tip svg,
+.notice-box svg {
+  flex-shrink: 0;
+}
+.safety-tip b {
+  font-size: 12px;
+}
+.safety-tip p {
+  margin: 5px 0 0;
+  font-size: 11px;
+  line-height: 1.5;
+}
+.booking-card,
+.job-card {
+  text-align: left;
+  color: #1a2233;
+  background: #fff;
+  border: 1px solid #e6ebf3;
+  border-radius: 16px;
+  width: 100%;
+  margin: 9px 0;
+  padding: 14px;
+  display: block;
+}
+.booking-top,
+.booking-bottom,
+.result-row {
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  display: flex;
+}
+.booking-icon {
+  color: #1f4e96;
+  background: #e9f0fb;
+  border-radius: 10px;
+  padding: 8px;
+}
+.booking-card > b {
+  margin: 10px 0 4px;
+  font: 600 14px Poppins;
+  display: block;
+}
+.booking-card p,
+.job-card p {
+  color: #667287;
+  margin: 0 0 12px;
+  font-size: 12px;
+}
+.booking-bottom {
+  color: #6c7789;
+  border-top: 1px solid #edf0f5;
+  padding-top: 10px;
+}
+.booking-bottom small {
+  font-size: 10px;
+}
+.status {
+  white-space: nowrap;
+  border-radius: 20px;
+  padding: 5px 8px;
+  font-size: 9px;
+  font-weight: 800;
+}
+.status-blue {
+  color: #1f4e96;
+  background: #e8f0ff;
+}
+.status-warn {
+  color: #9b6100;
+  background: #fff2d8;
+}
+.page-title {
+  margin: 18px 0 20px;
+}
+.back-link {
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 14px;
+  padding: 0;
+  display: flex;
+}
+.progress {
+  background: #e5eaf2;
+  border-radius: 9px;
+  height: 6px;
+  margin: 22px 0;
+}
+.progress span {
+  background: #f59a23;
+  border-radius: 9px;
+  height: 100%;
+  display: block;
+}
+.field-label {
+  color: #26344b;
+  margin: 17px 0 8px;
+  font-size: 12px;
+  font-weight: 700;
+  display: block;
+}
+.field-label small {
+  color: #7b8493;
+  font-weight: 400;
+}
+.field {
+  color: #1a2233;
+  width: 100%;
+  font: inherit;
+  background: #fff;
+  border: 1px solid #dce3ed;
+  border-radius: 11px;
+  outline-color: #1f4e96;
+  padding: 12px;
+  font-size: 12px;
+}
+.symptom-grid {
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  display: grid;
+}
+.symptom {
+  text-align: left;
+  color: #46536a;
+  background: #fff;
+  border: 1px solid #dce3ed;
+  border-radius: 10px;
+  align-items: center;
+  gap: 5px;
+  padding: 11px 9px;
+  font-size: 11px;
+  display: flex;
+}
+.symptom.selected {
+  color: #1f4e96;
+  background: #e8f0ff;
+  border-color: #1f4e96;
+  font-weight: 700;
+}
+.safety-options {
+  background: #fff;
+  border: 1px solid #e5eaf2;
+  border-radius: 12px;
+  gap: 10px;
+  padding: 13px;
+  display: grid;
+}
+.safety-options label,
+.consent {
+  color: #4f5b70;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 11px;
+  line-height: 1.5;
+  display: flex;
+}
+.safety-options input,
+.consent input {
+  accent-color: #1f4e96;
+  margin-top: 2px;
+}
+.notice-box {
+  color: #31517d;
+  background: #edf4ff;
+  border-color: #d6e4fb;
+  font-size: 11px;
+  line-height: 1.5;
+}
+.primary-btn,
+.secondary-btn,
+.danger-btn {
+  cursor: pointer;
+  border: 0;
+  border-radius: 11px;
+  justify-content: center;
+  align-items: center;
+  gap: 7px;
+  padding: 12px 15px;
+  font: 700 12px Inter;
+  display: inline-flex;
+}
+.primary-btn {
+  color: #fff;
+  background: #1f4e96;
+}
+.primary-btn:disabled {
+  opacity: 0.45;
+}
+.secondary-btn {
+  color: #1f4e96;
+  background: #edf2f9;
+}
+.danger-btn {
+  color: #fff;
+  background: #c93b3b;
+}
+.full {
+  width: 100%;
+  margin-top: 12px;
+}
+.result-head {
+  text-align: center;
+  padding: 10px 0 15px;
+}
+.result-icon {
+  color: #1f4e96;
+  background: #e7eef9;
+  border-radius: 18px;
+  place-items: center;
+  width: 55px;
+  height: 55px;
+  margin: 0 auto 12px;
+  display: grid;
+}
+.result-card,
+.quote-card {
+  background: #fff;
+  border: 1px solid #e6ebf3;
+  border-radius: 16px;
+  margin: 13px 0;
+  padding: 16px;
+}
+.result-card h3 {
+  color: #000;
+  margin: 13px 0 5px;
+  font: 600 16px Poppins;
+}
+.result-card p {
+  color: #697589;
+  font-size: 12px;
+  line-height: 1.6;
+}
+.confidence {
+  color: #8e5b00;
+  background: #fff2d8;
+  border-radius: 20px;
+  padding: 6px 9px;
+  font-size: 10px;
+  font-weight: 800;
+}
+.result-row {
+  border-bottom: 1px solid #eff2f6;
+  padding: 10px 0;
+  font-size: 11px;
+}
+.result-row:last-of-type {
+  border: 0;
+}
+.result-row span:last-child {
+  color: #536078;
+  text-align: right;
+}
+.result-card > small {
+  color: #8a6a31;
+  margin-top: 8px;
+  font-size: 10px;
+  line-height: 1.5;
+  display: block;
+}
+.disclaimer,
+.demo-warning {
+  color: #747f91;
+  font-size: 10px;
+  line-height: 1.55;
+}
+.upload-zone {
+  color: #1f4e96;
+  background: #fff;
+  border: 1px dashed #9eafc8;
+  border-radius: 15px;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 7px;
+  min-height: 140px;
+  margin: 12px 0;
+  display: flex;
+  position: relative;
+}
+.upload-zone small {
+  color: #7a8494;
+  font-size: 10px;
+}
+.upload-zone input {
+  opacity: 0;
+  cursor: pointer;
+  width: 100%;
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  right: 0;
+}
+.textarea {
+  resize: vertical;
+  min-height: 100px;
+}
+.consent {
+  margin: 15px 0;
+}
+.beta-pill {
+  display: inline-block;
+}
+.filter-row {
+  color: #6b778a;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 12px;
+  font-size: 11px;
+  display: flex;
+}
+.filter-row select {
+  background: #fff;
+  border: 1px solid #dce3ed;
+  border-radius: 9px;
+  padding: 8px;
+}
+.timeline {
+  margin: 15px 0 20px;
+}
+.timeline-step {
+  color: #929bab;
+  align-items: center;
+  gap: 12px;
+  min-height: 37px;
+  font-size: 11px;
+  display: flex;
+}
+.timeline-step span {
+  border: 2px solid #c8d0dc;
+  border-radius: 50%;
+  width: 10px;
+  height: 10px;
+}
+.timeline-step.done {
+  color: #1f4e96;
+  font-weight: 700;
+}
+.timeline-step.done span {
+  background: #1f4e96;
+  border-color: #1f4e96;
+}
+.quote-card h3 {
+  color: #000;
+  font: 600 15px Poppins;
+}
+.button-row {
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+  display: flex;
+}
+.button-row > * {
+  flex: 1;
+}
+.job-card {
+  margin: 12px 0;
+}
+.job-card small {
+  color: #7a8494;
+  font-size: 10px;
+}
+.metric-grid {
+  grid-template-columns: repeat(3, 1fr);
+  gap: 9px;
+  margin: 15px 0;
+  display: grid;
+}
+.metric {
+  background: #fff;
+  border: 1px solid #e6ebf3;
+  border-radius: 13px;
+  padding: 12px;
+}
+.metric small {
+  color: #7a8494;
+  font-size: 9px;
+  line-height: 1.4;
+  display: block;
+}
+.metric b {
+  color: #000;
+  margin-top: 8px;
+  font: 700 17px Poppins;
+  display: block;
+}
+.compact-row {
+  border-bottom: 1px solid #e7ebf2;
+  justify-content: space-between;
+  align-items: center;
+  padding: 12px 0;
+  display: flex;
+}
+.compact-row b,
+.compact-row small {
+  display: block;
+}
+.compact-row b {
+  font-size: 11px;
+}
+.compact-row small {
+  color: #7a8494;
+  margin-top: 4px;
+  font-size: 9px;
+}
+.tech-card {
+  background: #fff;
+  border: 1px solid #e6ebf3;
+  border-radius: 14px;
+  align-items: center;
+  gap: 10px;
+  margin: 9px 0;
+  padding: 12px;
+  display: flex;
+}
+.tech-avatar {
+  color: #1f4e96;
+  background: #eaf0fa;
+  border-radius: 12px;
+  place-items: center;
+  width: 37px;
+  height: 37px;
+  display: grid;
+}
+.tech-info {
+  flex: 1;
+  min-width: 0;
+}
+.tech-info b,
+.tech-info small,
+.tech-info span {
+  display: block;
+}
+.tech-info b {
+  font-size: 11px;
+}
+.tech-info small {
+  color: #7b8494;
+  margin-top: 4px;
+  font-size: 9px;
+}
+.verified,
+.pending {
+  color: #1e8e5a;
+  margin-top: 4px;
+  font-weight: 700;
+  font-size: 9px !important;
+}
+.pending {
+  color: #b17913;
+}
+.empty-state {
+  text-align: center;
+  color: #718096;
+  background: #fff;
+  border-radius: 16px;
+  padding: 30px 18px;
+}
+.empty-state h3 {
+  color: #000;
+  font: 600 15px Poppins;
+}
+.empty-state p {
+  font-size: 11px;
+  line-height: 1.6;
+}
+.profile-card {
+  background: #fff;
+  border-radius: 14px;
+  align-items: center;
+  gap: 12px;
+  padding: 15px;
+  display: flex;
+}
+.profile-avatar {
+  color: #fff;
+  background: #1f4e96;
+  border-radius: 50%;
+  place-items: center;
+  width: 45px;
+  height: 45px;
+  font-weight: 800;
+  display: grid;
+}
+.profile-card b,
+.profile-card small {
+  display: block;
+}
+.profile-card small {
+  color: #778296;
+  margin-top: 4px;
+  font-size: 10px;
+}
+.settings-list {
+  background: #fff;
+  border-radius: 14px;
+  margin-top: 14px;
+  padding: 0 13px;
+}
+.settings-list button {
+  color: #334158;
+  text-align: left;
+  background: #fff;
+  border: 0;
+  border-bottom: 1px solid #edf0f5;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 15px 2px;
+  font: 600 11px Inter;
+  display: flex;
+}
+.settings-list button svg {
+  color: #1f4e96;
+  width: 17px;
+}
+.settings-list button span,
+.settings-list button svg:last-child {
+  color: #758197;
+  margin-left: auto;
+}
+.about-logo {
+  text-align: center;
+  padding: 12px;
+}
+.about-logo img {
+  -o-object-fit: contain;
+  object-fit: contain;
+  width: 110px;
+  height: 90px;
+}
+.about-logo h1 {
+  color: #1f4e96;
+  margin: 0;
+  font: 800 25px Poppins;
+}
+.about-logo p {
+  color: #9a6512;
+  font-weight: 600;
+}
+.bottom-nav {
+  z-index: 6;
+  width: min(100%, 760px);
+  height: 68px;
+  padding-bottom: env(safe-area-inset-bottom);
+  background: #fff;
+  border-top: 1px solid #e7ebf2;
+  justify-content: space-around;
+  align-items: center;
+  display: flex;
+  position: fixed;
+  bottom: 0;
+  left: 50%;
+  transform: translate(-50%);
+}
+.bottom-nav button {
+  color: #8993a4;
+  background: 0 0;
+  border: 0;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  min-width: 54px;
+  padding: 8px;
+  display: flex;
+}
+.bottom-nav button.active {
+  color: #1f4e96;
+}
+.bottom-nav small {
+  font-size: 9px;
+  font-weight: 700;
+}
+.toast {
+  color: #fff;
+  z-index: 15;
+  background: #1a2233;
+  border-radius: 12px;
+  max-width: 90%;
+  padding: 12px 18px;
+  font-size: 11px;
+  position: fixed;
+  bottom: 82px;
+  left: 50%;
+  transform: translate(-50%);
+  box-shadow: 0 8px 24px #0002;
+}
+.modal-backdrop {
+  z-index: 20;
+  background: #11182799;
+  justify-content: center;
+  align-items: flex-end;
+  padding: 12px;
+  display: flex;
+  position: fixed;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  right: 0;
+}
+.safety-modal,
+.booking-modal {
+  background: #fff;
+  border-radius: 20px 20px 14px 14px;
+  width: min(100%, 520px);
+  max-height: 90vh;
+  padding: 23px;
+  position: relative;
+  overflow: auto;
+}
+.safety-symbol {
+  color: #c93b3b;
+  background: #ffebeb;
+  border-radius: 16px;
+  place-items: center;
+  width: 54px;
+  height: 54px;
+  display: grid;
+}
+.safety-modal h2,
+.booking-modal h2 {
+  color: #000;
+  font: 700 21px Poppins;
+}
+.safety-modal p,
+.booking-modal p,
+.safety-modal li {
+  color: #5e6a7e;
+  font-size: 12px;
+  line-height: 1.6;
+}
+.safety-modal li {
+  margin: 6px 0;
+}
+.safety-modal > b {
+  color: #c93b3b;
+  font-size: 11px;
+}
+.modal-close {
+  color: #4b5870;
+  background: #f1f3f7;
+  border: 0;
+  border-radius: 9px;
+  padding: 7px;
+  position: absolute;
+  top: 16px;
+  right: 16px;
+}
+.large-text {
+  font-size: 17px;
+}
+.large-text .content {
+  font-size: 1.1em;
+}
+@media (min-width: 650px) {
+  .content {
+    padding: 30px 28px;
+  }
+  .modal-backdrop {
+    align-items: center;
+  }
+  .safety-modal,
+  .booking-modal {
+    border-radius: 20px;
+  }
+  .welcome h1 {
+    font-size: 30px;
+  }
+}
+@media (max-width: 390px) {
+  .content {
+    padding: 18px 14px;
+  }
+  .pilot-pill {
+    display: none;
+  }
+  .category-grid {
+    grid-template-columns: repeat(3, 1fr);
+  }
+  .hero-card {
+    min-height: 190px;
+    padding: 12px;
+  }
+  .metric {
+    padding: 9px;
+  }
+  .metric b {
+    font-size: 14px;
+  }
+}
+button:focus-visible {
+  outline-offset: 2px;
+  outline: 3px solid #f59a23;
+}
+input:focus-visible {
+  outline-offset: 2px;
+  outline: 3px solid #f59a23;
+}
+select:focus-visible {
+  outline-offset: 2px;
+  outline: 3px solid #f59a23;
+}
+textarea:focus-visible {
+  outline-offset: 2px;
+  outline: 3px solid #f59a23;
+}
+
